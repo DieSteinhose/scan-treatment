@@ -76,6 +76,18 @@ escl_scan() {
     return 0
 }
 
+# Scan one more page and close the batch afterwards. The trigger is only set once the
+# page is completely saved; if the scan fails, the batch stays open for another try.
+# Same arguments as escl_scan.
+escl_scan_last() {
+    if escl_scan "$@"; then
+        touch "$TRIGGER_FILE"
+        echo "[$(date '+%H:%M:%S')] [HTTP] Last page saved – closing batch" >&2
+    else
+        echo "[$(date '+%H:%M:%S')] [HTTP] Last page failed – batch stays open" >&2
+    fi
+}
+
 # Determine next available filename for multi-page batches.
 next_multi_filename() {
     local base="$1"  # e.g. scan-bw-multi  or  scan-color-multi
@@ -190,11 +202,14 @@ case "${path%%\?*}" in
         fi
         ;;
 
-    /scan/multi/next|/scan/multi/next/)
+    /scan/multi/next|/scan/multi/next/|/scan/multi/last|/scan/multi/last/)
         if [[ -z "$PRINTER_IP" ]]; then
             respond "503 Service Unavailable" "PRINTER_IP is not configured."
         else
-            # Continue the current batch in whatever mode was started
+            # Continue the current batch in whatever mode was started;
+            # "last" also closes it once the page has been saved
+            scan_cmd=escl_scan
+            [[ "$path" == /scan/multi/last* ]] && scan_cmd=escl_scan_last
             bw_count=$(find "${WATCH_DIR%/}" -maxdepth 1 \
                 -name "${SW_PATTERN}-${MULTI_PATTERN}*.pdf" 2>/dev/null | wc -l | tr -d ' ')
             color_count=$(find "${WATCH_DIR%/}" -maxdepth 1 \
@@ -202,11 +217,11 @@ case "${path%%\?*}" in
             if [[ "$bw_count" -gt 0 ]]; then
                 filename=$(next_multi_filename "${SW_PATTERN}-${MULTI_PATTERN}")
                 respond "202 Accepted" "Scanning (B&W ${ESCL_BW_DPI}dpi) → ${filename}"
-                escl_scan "Grayscale8" "$ESCL_BW_DPI" "$filename" </dev/null >/dev/null &
+                "$scan_cmd" "Grayscale8" "$ESCL_BW_DPI" "$filename" </dev/null >/dev/null &
             elif [[ "$color_count" -gt 0 ]]; then
                 filename=$(next_multi_filename "scan-color-${MULTI_PATTERN}")
                 respond "202 Accepted" "Scanning (color ${ESCL_COLOR_DPI}dpi) → ${filename}"
-                escl_scan "RGB24" "$ESCL_COLOR_DPI" "$filename" </dev/null >/dev/null &
+                "$scan_cmd" "RGB24" "$ESCL_COLOR_DPI" "$filename" </dev/null >/dev/null &
             else
                 respond "409 Conflict" "No active batch found. Start one with /scan/multi/bw or /scan/multi/color."
             fi
@@ -242,7 +257,8 @@ case "${path%%\?*}" in
   /scan/single/color   – scan one color page and process immediately
   /scan/multi/bw       – add a B&W page to the current multi-page batch
   /scan/multi/color    – add a color page to the current multi-page batch
-  /scan/multi/next     – add a page in the same mode as the current batch"
+  /scan/multi/next     – add a page in the same mode as the current batch
+  /scan/multi/last     – like next, then close the batch and process it"
         echo "[$(date '+%H:%M:%S')] [HTTP] 404 – unknown path: $path" >&2
         ;;
 esac

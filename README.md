@@ -95,6 +95,7 @@ All endpoints accept GET and POST. The container exposes them on `HTTP_PORT` (de
 | `/scan/multi/bw` | Add a B&W page to the current multi-page batch *(requires `PRINTER_IP`)* |
 | `/scan/multi/color` | Add a color page to the current multi-page batch *(requires `PRINTER_IP`)* |
 | `/scan/multi/next` | Add a page in the same mode as the current batch, auto-detects B&W or color *(requires `PRINTER_IP`)* |
+| `/scan/multi/last` | Like `/scan/multi/next`, then close the batch and process it. If the scan fails, the batch stays open *(requires `PRINTER_IP`)* |
 
 ```bash
 # trigger manually
@@ -172,6 +173,13 @@ rest_command:
     method: POST
   scan_multi_color:
     url: http://192.168.1.x:8080/scan/multi/color
+    method: POST
+  scan_multi_next:
+    url: http://192.168.1.x:8080/scan/multi/next
+    method: POST
+  # scan the last page and close the batch, e.g. on a double press
+  scan_multi_last:
+    url: http://192.168.1.x:8080/scan/multi/last
     method: POST
 ```
 
