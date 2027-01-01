@@ -148,7 +148,7 @@ printer_notify() {
     case "$status" in
         collecting)
             local count
-            count=$(find "$WATCH_DIR" -maxdepth 1 -name "*.pdf" \
+            count=$(find "$WATCH_DIR" -maxdepth 1 -name "*${MULTI_PATTERN}*.pdf" \
                 -not -name "$MERGE_NAME" 2>/dev/null | wc -l | tr -d ' ')
             if [[ -f "$CHAINED_FILE" ]]; then
                 suffix="[OK scan ${count}]"
@@ -320,15 +320,16 @@ merge_pdfs() {
     local dir="$1" output="$2" ref="${3:-}"
     local pdf_files=()
 
-    # Collect all PDFs except the internal merge temp file, sorted naturally.
+    # Collect all multi-mode PDFs (single scans in the same directory are handled by
+    # process_single), sorted naturally.
     # If a reference file is given, only include files not newer than it.
     while IFS= read -r -d '' f; do
         [[ "$(basename "$f")" != "$MERGE_NAME" ]] && pdf_files+=("$f")
     done < <(
         if [[ -n "$ref" ]]; then
-            find "$dir" -maxdepth 1 -name "*.pdf" -not -newer "$ref" -print0 | sort -zV
+            find "$dir" -maxdepth 1 -name "*${MULTI_PATTERN}*.pdf" -not -newer "$ref" -print0 | sort -zV
         else
-            find "$dir" -maxdepth 1 -name "*.pdf" -print0 | sort -zV
+            find "$dir" -maxdepth 1 -name "*${MULTI_PATTERN}*.pdf" -print0 | sort -zV
         fi
     )
 
@@ -381,7 +382,7 @@ process_batch() {
     trigger_ref=$(mktemp)
 
     # Bail out if the directory is now empty (e.g. after a restart)
-    if [[ -z "$(find "$WATCH_DIR" -maxdepth 1 -name "*.pdf" -not -name "$MERGE_NAME" -not -newer "$trigger_ref" 2>/dev/null)" ]]; then
+    if [[ -z "$(find "$WATCH_DIR" -maxdepth 1 -name "*${MULTI_PATTERN}*.pdf" -not -name "$MERGE_NAME" -not -newer "$trigger_ref" 2>/dev/null)" ]]; then
         log_warn "Watch directory empty – nothing to process"
         rm -f "$LOCK_FILE" "$trigger_ref"
         return 0
@@ -397,7 +398,7 @@ process_batch() {
             # Remove merge temp explicitly (it is newer than trigger_ref and won't be caught below)
             rm -f "$merge_tmp"
             # Only delete files that were present at trigger time; newer files belong to the next batch
-            find "$WATCH_DIR" -maxdepth 1 -name "*.pdf" -not -newer "$trigger_ref" -delete
+            find "$WATCH_DIR" -maxdepth 1 -name "*${MULTI_PATTERN}*.pdf" -not -newer "$trigger_ref" -delete
             log_ok "Import directory cleaned up"
 
             if check_file_size "$output_file"; then
@@ -405,7 +406,7 @@ process_batch() {
                 echo "ok $(date '+%H:%M')" > "$STATUS_FILE"
                 # If files arrived during processing, show [OK scan N] instead of [OK HH:MM]
                 local queued
-                queued=$(find "$WATCH_DIR" -maxdepth 1 -name "*.pdf" \
+                queued=$(find "$WATCH_DIR" -maxdepth 1 -name "*${MULTI_PATTERN}*.pdf" \
                     -not -name "$MERGE_NAME" -newer "$trigger_ref" 2>/dev/null | head -1)
                 if [[ -n "$queued" ]]; then
                     touch "$CHAINED_FILE"
@@ -439,7 +440,7 @@ process_batch() {
     # Files that arrived during this batch were not picked up by inotifywait.
     # If any remain, chain directly into a new batch without waiting for a new inotify event.
     local next
-    next=$(find "$WATCH_DIR" -maxdepth 1 -name "*.pdf" -not -name "$MERGE_NAME" 2>/dev/null | sort -V | head -1)
+    next=$(find "$WATCH_DIR" -maxdepth 1 -name "*${MULTI_PATTERN}*.pdf" -not -name "$MERGE_NAME" 2>/dev/null | sort -V | head -1)
     if [[ -n "$next" ]]; then
         local next_name
         next_name=$(basename "$next")

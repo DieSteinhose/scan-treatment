@@ -7,6 +7,7 @@ All notable changes to this project will be documented in this file.
 ### Fixed
 
 - **B&W: only the first page of multi-page scans was kept.** The v4.1.1 image ships ImageMagick 7.1.2-36, which only reads the first page of a multi-page PDF ([ImageMagick #9124](https://github.com/ImageMagick/ImageMagick/issues/9124)). The base image is now Alpine 3.25 with ImageMagick 7.1.2-38. **Do not use the v4.1.1 image.**
+- **Single scans no longer end up in a multi-page document.** A batch merged and deleted every PDF in the watch directory. It now only uses files that match `MULTI_PATTERN`.
 
 ---
 
