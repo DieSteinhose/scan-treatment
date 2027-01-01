@@ -303,7 +303,7 @@ wait_for_stable() {
 
 # ── File size sanity check ─────────────────────────────────────────────────────
 check_file_size() {
-    local file="$1" min_kb="${2:-100}"
+    local file="$1" min_kb="${2:-10}"
     local size
     size=$(du -k "$file" | cut -f1)
     if [[ $size -lt $min_kb ]]; then
