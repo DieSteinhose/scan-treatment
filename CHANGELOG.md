@@ -2,6 +2,19 @@
 
 All notable changes to this project will be documented in this file.
 
+## v4.2.0 – 2027-01-01
+
+### Added
+
+- **`GET/POST /scan/multi/last`** – scans one more page in the mode of the current batch and then closes the batch. The trigger is only set once the page is completely saved, so the last page cannot be cut off. If the scan fails, the batch stays open.
+
+### Fixed
+
+- **A stray `/trigger` no longer closes the next batch after its first page.** This happened when `/trigger` was called without an active batch, or a second time during processing. Without an active batch, `/trigger` now returns `409 Conflict`.
+- **Nearly empty pages are uploaded again.** Since v4.1.1, a single B&W page with little text can be smaller than 100 KB, which the script treated as corrupt and did not upload until the next restart. The limit is now 10 KB.
+
+---
+
 ## v4.1.2 – 2027-01-01
 
 ### Fixed
