@@ -7,6 +7,7 @@ All notable changes to this project will be documented in this file.
 ### Fixed
 
 - **B&W: show-through and paper noise on nearly empty pages.** The default `BW_PARAMS` used `-normalize`, which turns the darkest 2 % of each page black. On pages with very little text, that 2 % includes the paper itself, so the reverse side and paper noise became black. The default now measures the paper tone of each page (median brightness), scales it to white and then applies fixed limits (`-level 50%,100%`). This does not depend on the amount of text or on how bright the scanner delivers the paper. Installations that set their own `BW_PARAMS` are not affected.
+- **Health check always reported `unhealthy`.** It queried `localhost`, which resolves to IPv6 first, while the HTTP server only listens on IPv4. It now uses `127.0.0.1`.
 
 ---
 
