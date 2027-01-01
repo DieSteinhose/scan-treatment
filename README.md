@@ -10,16 +10,18 @@ The container watches an input directory using `inotifywait`. When the scanner d
 
 The `/data` directory is mounted into the container as a bind volume. A typical setup is to back it with an SMB share on the host so the scanner can drop files directly into `/data/import` over the network. Mounting the share on the host is done outside the container. The container only watches the directory.
 
-**Black & white** (`scan-bw*.pdf`): ImageMagick – deskew, normalize, posterize, LZW compression at `BW_DPI` DPI (default: 300)  
+**Black & white** (`scan-bw*.pdf`): ImageMagick – deskew, levels relative to the paper tone, posterize, LZW compression at `BW_DPI` DPI (default: 300)  
 **Color** (everything else): Ghostscript – bicubic downsampling to 300 DPI, `/ebook` preset
 
 > Processing settings are optimized for the **HP LaserJet MFP M130fw** at a scan resolution of **600 DPI**. Both pipelines are fully configurable via `BW_DPI`, `BW_PARAMS` and `COLOR_PARAMS` without rebuilding the image.
 
 **Default `BW_PARAMS`** (ImageMagick, parameters between input and output):
 ```
--chop 5x5 -deskew 60% +repage -strip -interlace Plane -normalize -posterize 3 +dither -compress LZW
+-chop 5x5 -deskew 60% +repage -strip -interlace Plane -evaluate Divide %[fx:max(median,0.5)] -level 50%,100% -posterize 3 +dither -compress LZW
 ```
 Full command: `magick -density $BW_DPI <input> $BW_PARAMS <output>`
+
+`-evaluate Divide %[fx:max(median,0.5)]` measures the paper tone of each page (its median brightness) and scales it to white, so `-level 50%,100%` works the same for scanners that deliver grey or low-contrast pages. Pages that are mostly dark are brightened by a factor of 2 at most.
 
 **Default `COLOR_PARAMS`** (Ghostscript, parameters before `-sOutputFile`):
 ```
