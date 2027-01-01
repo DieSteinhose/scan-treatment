@@ -10,6 +10,7 @@ MULTI_PATTERN="${MULTI_PATTERN:-multi}"
 ESCL_BW_DPI="${ESCL_BW_DPI:-600}"
 ESCL_COLOR_DPI="${ESCL_COLOR_DPI:-600}"
 LOCK_FILE="${LOCK_FILE:-/tmp/scan_processing.lock}"
+TRIGGER_FILE="${TRIGGER_FILE:-/tmp/scan_trigger}"
 TRIGGERED_FILE="${TRIGGERED_FILE:-/tmp/scan_triggered}"
 SINGLE_FILE="${SINGLE_FILE:-/tmp/scan_single_active}"
 SCANNING_FILE="${SCANNING_FILE:-/tmp/scan_escl_active}"
@@ -87,6 +88,12 @@ next_multi_filename() {
     fi
 }
 
+# True while a batch is collecting, or its first page is still being scanned or uploaded.
+batch_active() {
+    [[ -f "$LOCK_FILE" ]] || [[ -f "$SCANNING_FILE" ]] \
+        || [[ -n "$(find "${WATCH_DIR%/}" -maxdepth 1 -name "*${MULTI_PATTERN}*.pdf" 2>/dev/null | head -1)" ]]
+}
+
 # ── Read request ───────────────────────────────────────────────────────────────
 read -r request
 method=$(printf '%s' "$request" | cut -d' ' -f1 | tr -d '\r\n')
@@ -146,9 +153,16 @@ case "${path%%\?*}" in
         ;;
 
     /trigger|/trigger/)
-        touch "${TRIGGER_FILE:-/tmp/scan_trigger}"
-        respond "200 OK" "Triggered!"
-        echo "[$(date '+%H:%M:%S')] [HTTP] Trigger received" >&2
+        # Without a batch the trigger file would stay behind and close the next
+        # batch right after its first page.
+        if batch_active; then
+            touch "$TRIGGER_FILE"
+            respond "200 OK" "Triggered!"
+            echo "[$(date '+%H:%M:%S')] [HTTP] Trigger received" >&2
+        else
+            respond "409 Conflict" "No active batch – nothing to process."
+            echo "[$(date '+%H:%M:%S')] [HTTP] Trigger ignored – no active batch" >&2
+        fi
         ;;
 
     /health|/health/)

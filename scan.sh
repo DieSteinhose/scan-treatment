@@ -447,6 +447,9 @@ process_batch() {
         touch "$LOCK_FILE"
         log "Files arrived during batch – chaining new batch: $next_name"
         process_batch "$next_name" &
+    elif [[ ! -f "${SCANNING_FILE:-/tmp/scan_escl_active}" ]]; then
+        # A second trigger during processing must not close the next batch early
+        rm -f "$TRIGGER_FILE"
     fi
 }
 
